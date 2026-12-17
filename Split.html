@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Solana RPC Split · Offline replay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101214;color:#f4f4ed;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1100px,92%);margin:auto;padding:32px 0}
+header,nav,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header,footer{color:#b8bfbe;font:12px monospace;letter-spacing:1px}
+.logo{color:#c9fa83;font:bold 16px monospace}
+h1{font-size:clamp(36px,6vw,72px);letter-spacing:-.065em;line-height:1.1;margin:46px 0 10px;font-weight:550}
+p{margin:0 0 24px;color:#bdc4c3}
+.grid{display:grid;grid-template-columns:minmax(260px, .85fr) minmax(0,1.45fr);gap:20px}
+section{padding:22px;background:#191c1f;border:1px solid #323637;border-radius:16px;min-width:0}
+h2{font-size:16px;font-weight:600;margin:0}
+textarea{font:13px/1.65 monospace;padding:14px;background:#111315;border:1px solid #3d4141;color:#d8dfdd;resize:vertical;width:100%;height:278px;margin:14px 0;border-radius:9px;overflow-wrap:anywhere}
+button,label{font:inherit;cursor:pointer;border-radius:7px}
+button{padding:9px 14px;border:1px solid #494d4d;background:transparent;color:inherit}
+button:hover{border-color:#c9fa83}
+.primary{background:#c9fa83;border-color:#c9fa83;color:#111615;font-weight:650;flex:1}
+nav{justify-content:flex-start;margin:24px 0 16px}
+label{padding:7px 10px;border:1px solid #464c4c;color:#aaa}
+label:has(:checked){background:#22282a;color:white}
+input{accent-color:#c9fa83;vertical-align:middle}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 0 15px}
+strong{font:500 clamp(22px,4vw,38px) monospace;display:block;color:#c9fa83}
+small,summary{color:#b8bfbe;font-size:13px}
+.row{display:grid;grid-template-columns:1.6fr 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #33383a;overflow-wrap:anywhere}
+code{color:#eff4ec;font-size:13px}
+.route{color:#9dd4ff;font-size:13px}
+.warn{color:#ffb477}
+#headline{padding:12px 0;border-block:1px solid #404547;font-weight:500}
+#notes{font-size:14px;color:#c9cccb;margin-top:18px}
+.note{margin:9px 0}
+footer{margin-top:30px;letter-spacing:0;line-height:1.7}
+summary{cursor:pointer;margin:18px 0 6px}
+:focus-visible{outline:2px solid #c9fa83;outline-offset:3px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}textarea{height:152px}nav{gap:6px}section{padding:16px}label{font-size:13px;padding:6px}header{letter-spacing:0}.row{gap:6px}}
+</style>
+<main>
+<header><span class="logo">◈ &nbsp; SHELBY / SOLANA</span><span>OFFLINE REPLAY &nbsp;·&nbsp; 17 DEC 2026</span></header>
+<h1>Where does this batch go?</h1>
+<p>Replay HTTP requests against the proposed Agave v5 routing plan. Toggle a service to see what loses coverage.</p>
+<nav aria-label="Enabled services">
+<label><input type="checkbox" value="agave" checked> Agave</label>
+<label><input type="checkbox" value="cloudbreak" checked> Cloudbreak</label>
+<label><input type="checkbox" value="superbank" checked> Superbank</label>
+</nav>
+<div class="grid">
+<section>
+<div class="bar"><h2><label for="raw" style="padding:0;border:0;color:inherit">Request capture</label></h2><small>JSONL</small></div>
+<textarea id="raw" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="1000000" placeholder="Paste one request or batch per line"></textarea>
+<div class="bar"><button class="primary" id="run">Replay</button><button id="demo">Sample</button><button id="clear">Clear</button></div>
+<details><summary>Input and privacy</summary><small>Use redacted JSON only. No requests leave this page. Each line must be a JSON-RPC 2.0 request or a nonempty array. The preview accepts up to one million characters. Use the Python CLI for larger files, duplicate key detection and CI.</small></details>
+</section>
+<section aria-live="polite">
+<div class="stats"><div><strong id="calls">—</strong><small>Calls</small></div><div><strong id="missing">—</strong><small>Unrouted</small></div><div><strong id="split">—</strong><small>Batch splits</small></div></div>
+<div id="headline"></div><div id="rows"></div><div id="notes"></div>
+</section>
+</div>
+<footer><span>54 methods · Primary routes only · No network access</span><span>Planning estimate. Verify modules, indexes and caches separately.</span></footer>
+</main>
+<script>
+const {routes,modules,programs,advice,sample} = {
+  "routes": {
+    "sendTransaction": [
+      "agave"
+    ],
+    "simulateTransaction": [
+      "agave"
+    ],
+    "requestAirdrop": [
+      "agave"
+    ],
+    "getFeeForMessage": [
+      "agave"
+    ],
+    "getRecentPrioritizationFees": [
+      "agave"
+    ],
+    "getClusterNodes": [
+      "agave"
+    ],
+    "getLeaderSchedule": [
+      "agave"
+    ],
+    "getSlotLeader": [
+      "agave"
+    ],
+    "getSlotLeaders": [
+      "agave"
+    ],
+    "getIdentity": [
+      "agave"
+    ],
+    "getEpochInfo": [
+      "agave"
+    ],
+    "getInflationGovernor": [
+      "agave"
+    ],
+    "getInflationRate": [
+      "agave"
+    ],
+    "getBlockCommitment": [
+      "agave"
+    ],
+    "getBlockProduction": [
+      "agave"
+    ],
+    "getRecentPerformanceSamples": [
+      "agave"
+    ],
+    "getHighestSnapshotSlot": [
+      "agave"
+    ],
+    "getMaxRetransmitSlot": [
+      "agave"
+    ],
+    "getMaxShredInsertSlot": [
+      "agave"
+    ],
+    "getMinimumBalanceForRentExemption": [
+      "agave"
+    ],
+    "getStakeMinimumDelegation": [
+      "agave"
+    ],
+    "getAgGenesisCert": [
+      "agave"
+    ],
+    "getVatActiveSetRankMap": [
+      "agave"
+    ],
+    "getAccountInfo": [
+      "cloudbreak"
+    ],
+    "getMultipleAccounts": [
+      "cloudbreak"
+    ],
+    "getBalance": [
+      "cloudbreak"
+    ],
+    "getProgramAccounts": [
+      "cloudbreak"
+    ],
+    "getTokenAccountsByOwner": [
+      "cloudbreak"
+    ],
+    "getTokenAccountsByDelegate": [
+      "cloudbreak"
+    ],
+    "getTokenAccountBalance": [
+      "cloudbreak"
+    ],
+    "getTokenSupply": [
+      "cloudbreak"
+    ],
+    "getGenesisHash": [
+      "cloudbreak"
+    ],
+    "getVersion": [
+      "cloudbreak"
+    ],
+    "getSupply": [
+      "cloudbreak"
+    ],
+    "getLargestAccounts": [
+      "cloudbreak"
+    ],
+    "getTokenLargestAccounts": [
+      "cloudbreak"
+    ],
+    "getVoteAccounts": [
+      "cloudbreak"
+    ],
+    "getTransaction": [
+      "superbank"
+    ],
+    "getSignaturesForAddress": [
+      "superbank"
+    ],
+    "getSignatureStatuses": [
+      "superbank"
+    ],
+    "getBlock": [
+      "superbank"
+    ],
+    "getBlocks": [
+      "superbank"
+    ],
+    "getBlocksWithLimit": [
+      "superbank"
+    ],
+    "getBlockHeight": [
+      "superbank"
+    ],
+    "getBlockTime": [
+      "superbank"
+    ],
+    "getTransactionCount": [
+      "superbank"
+    ],
+    "getLatestBlockhash": [
+      "superbank"
+    ],
+    "isBlockhashValid": [
+      "superbank"
+    ],
+    "getFirstAvailableBlock": [
+      "superbank"
+    ],
+    "minimumLedgerSlot": [
+      "superbank"
+    ],
+    "getInflationReward": [
+      "superbank"
+    ],
+    "getEpochSchedule": [
+      "superbank"
+    ],
+    "getSlot": [
+      "cloudbreak",
+      "superbank"
+    ],
+    "getHealth": [
+      "cloudbreak",
+      "superbank"
+    ]
+  },
+  "modules": {
+    "getSupply": "supply",
+    "getLargestAccounts": "largest-accounts",
+    "getTokenLargestAccounts": "token-largest-accounts",
+    "getVoteAccounts": "vote-accounts"
+  },
+  "programs": [
+    "getProgramAccounts",
+    "getTokenAccountsByDelegate",
+    "getTokenAccountsByOwner"
+  ],
+  "advice": {
+    "missing": "Add a listed backend or check your provider's routing.",
+    "unknown": "Review this method locally. No route assumed.",
+    "split": "Dispatch batch members separately and correlate responses by ID.",
+    "processed": "Check support for processed or request confirmed if appropriate.",
+    "status": "Verify recent signature coverage. Missing caches can yield nulls.",
+    "lag": "Compare slots to a reference node. Health alone cannot measure lag.",
+    "index": "Check full index coverage. Excluded accounts can look empty.",
+    "program": "Check program coverage and token query filters.",
+    "module": "Check the indicated optional Cloudbreak module and prerequisites."
+  },
+  "sample": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getBalance\",\"params\":[\"11111111111111111111111111111111\",{\"commitment\":\"confirmed\"}]},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"getLatestBlockhash\",\"params\":[{\"commitment\":\"processed\"}]}]\n{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"sendTransaction\",\"params\":[\"REDACTED\",{\"encoding\":\"base64\"}]}\n{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"getSignatureStatuses\",\"params\":[[\"REDACTED\"]]}\n{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"getHealth\"}\n{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"getProgramAccounts\",\"params\":[\"Config1111111111111111111111111111111111111\",{\"encoding\":\"base64\",\"dataSlice\":{\"offset\":0,\"length\":0}}]}\n"
+};
+const $ = id => document.getElementById(id);
+const title = name => name[0].toUpperCase() + name.slice(1);
+function analyze(text, services) {
+  const rows = new Map(), notes = new Map();
+  let calls=0, missing=0, split=0, line=0;
+  let covers=[[]];
+  for (const service of services) covers.push(...covers.map(p=>[...p,service]));
+  function note(code){ if (!notes.has(code)) notes.set(code,line); }
+  for (const raw of text.split('\n')) {
+    line++;
+    if (!raw.trim()) continue;
+    let value;
+    try { value=JSON.parse(raw); } catch { throw Error('Invalid JSON on line '+line); }
+    const group=Array.isArray(value)?value:[value];
+    if (!group.length) throw Error('Empty batch on line '+line);
+    let common=services, complete=true;
+    for (const r of group) {
+      if (r?.jsonrpc!=='2.0' || typeof r.method!=='string' || !r.method.trim() ||
+          ('params' in r && !Array.isArray(r.params)) || 'result' in r || 'error' in r)
+        throw Error('Expected a request on line '+line);
+      calls++;
+      const m=Object.hasOwn(routes,r.method)?r.method:'?';
+      const choices=(routes[m]||[]).filter(s=>services.includes(s));
+      if (!rows.has(m)) rows.set(m,{choices,count:0});
+      rows.get(m).count++;
+      if (!choices.length) { complete=false; missing++; note(m==='?'?'unknown':'missing'); }
+      common=common.filter(s=>choices.includes(s));
+      covers=covers.filter(p=>p.some(s=>choices.includes(s)));
+      if (m==='?' || routes[m].includes('agave')) continue;
+      const conf=r.params?.at(-1);
+      if (conf?.commitment==='processed') note('processed');
+      if (m==='getHealth') note('lag');
+      if (m==='getSignatureStatuses' && conf?.searchTransactionHistory!==true) note('status');
+      if (['getBalance','getAccountInfo','getMultipleAccounts'].includes(m)) note('index');
+      if (programs.includes(m)) note('program');
+      if (modules[m]) note('module');
+    }
+    if (complete && !common.length) { split++; note('split'); }
+  }
+  if (!calls) throw Error('Paste a capture or load the sample.');
+  const size=Math.min(...covers.map(p=>p.length));
+  return {calls,missing,split,rows,notes,covers:covers.filter(p=>p.length===size)};
+}
+function add(parent,tag,text,cls=''){
+  const el=document.createElement(tag);
+  el.textContent=text;
+  el.className=cls;
+  parent.append(el);
+  return el;
+}
+function reset(msg){
+  $('rows').replaceChildren();
+  $('notes').replaceChildren();
+  for(const k of ['calls','missing','split']) $(k).textContent='—';
+  $('headline').textContent=msg;
+}
+function replay(){
+  reset('');
+  try {
+    const active=Array.from(document.querySelectorAll('input:checked'),e=>e.value);
+    const result=analyze($('raw').value,active);
+    for(const k of ['calls','missing','split']) $(k).textContent=result[k].toLocaleString('en-US');
+    const plans=result.covers.map(p=>p.map(title).join(' + '));
+    $('headline').textContent=plans.length?'Smallest cover · '+plans.join(' or '):'No complete route with these services';
+    for (const [method,row] of result.rows) {
+      const div=add($('rows'),'div','','row');
+      add(div,'code',method==='?'?'Unknown method':method);
+      const options=row.choices.map(title).join(' or ');
+      add(div,'span',options?options+(modules[method]?' ['+modules[method]+']':''):'Unrouted',options?'route':'warn');
+      add(div,'small','×'+row.count);
+    }
+    for(const [code,n] of result.notes){
+      const div=add($('notes'),'div','','note');
+      add(div,'span','L'+n+'  ·  ','warn');
+      add(div,'span',advice[code]);
+    }
+  } catch(e) { reset(e.message); }
+}
+function demo(){ $('raw').value=sample; replay(); }
+$('run').onclick=replay;
+$('demo').onclick=demo;
+$('clear').onclick=()=>{ $('raw').value=''; reset('Paste a capture or load the sample.'); $('raw').focus(); };
+$('raw').oninput=()=>reset('Capture changed. Select Replay to update.');
+for(const box of document.querySelectorAll('input')) box.onchange=replay;
+demo();
+</script>
+</html>
