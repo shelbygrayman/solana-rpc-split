@@ -1,0 +1,5 @@
+[{"jsonrpc":"2.0","id":1,"method":"getBalance","params":["11111111111111111111111111111111",{"commitment":"confirmed"}]},{"jsonrpc":"2.0","id":2,"method":"getLatestBlockhash","params":[{"commitment":"processed"}]}]
+{"jsonrpc":"2.0","id":3,"method":"sendTransaction","params":["REDACTED",{"encoding":"base64"}]}
+{"jsonrpc":"2.0","id":4,"method":"getSignatureStatuses","params":[["REDACTED"]]}
+{"jsonrpc":"2.0","id":5,"method":"getHealth"}
+{"jsonrpc":"2.0","id":6,"method":"getProgramAccounts","params":["Config1111111111111111111111111111111111111",{"encoding":"base64","dataSlice":{"offset":0,"length":0}}]}
