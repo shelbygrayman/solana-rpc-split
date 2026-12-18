@@ -6,6 +6,8 @@ A wallet asks for a balance and a recent blockhash in one HTTP batch. Under the 
 
 [![Verify RPC split](https://github.com/shelbygrayman/solana-rpc-split/actions/workflows/test.yml/badge.svg)](https://github.com/shelbygrayman/solana-rpc-split/actions/workflows/test.yml)
 
+**Did a balance drop to zero after a provider switch?** [Compare two live RPCs](./LIVE_PARITY.md) or [replay saved replies offline](./ACCOUNT_PARITY.md). Both tools check that the providers answered at the same finalized slot before flagging a difference.
+
 ## Try the six call wallet example
 
 Download [Split.html](./Split.html) with GitHub's download button and open it locally. Switch off Cloudbreak to see which calls lose coverage. The file includes the sample and runs offline.
